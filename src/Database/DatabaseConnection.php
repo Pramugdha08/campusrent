@@ -44,8 +44,14 @@ class DatabaseConnection
                     $charset
                 );
                 $pdo = new PDO($dsn, $username, $password, $options);
-                // Enforce strict SQL mode and UTC-safe timezone alignment for session consistency
+                // Enforce UTF-8 collation and strict SQL mode (prevents XAMPP from silently clamping negative coin_balance to 0)
                 $pdo->exec("SET NAMES {$charset} COLLATE utf8mb4_unicode_ci");
+                $pdo->exec(
+                    "SET SESSION sql_mode = IF(" .
+                    "FIND_IN_SET('STRICT_TRANS_TABLES', @@SESSION.sql_mode) = 0, " .
+                    "CONCAT_WS(',', NULLIF(@@SESSION.sql_mode, ''), 'STRICT_TRANS_TABLES'), " .
+                    "@@SESSION.sql_mode)"
+                );
                 return $pdo;
             }
 
