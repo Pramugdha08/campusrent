@@ -104,11 +104,41 @@ $adminPdo = new PDO($adminDsn, $baseConfig['username'], $baseConfig['password'],
 ]);
 $adminPdo->exec("DROP DATABASE IF EXISTS `{$testDbName}`");
 
-// Execute SQL using mysql/mariadb CLI so DELIMITER triggers load identically to phpMyAdmin
+// Execute SQL using mariadb/mysql CLI so DELIMITER triggers load identically to phpMyAdmin
 $tmpSqlFile = sys_get_temp_dir() . '/campusrent_test_schema.sql';
 file_put_contents($tmpSqlFile, $testSql);
+
+$cliCandidates = [
+    'mariadb',
+    'mysql',
+    'C:\\xampp\\mysql\\bin\\mysql.exe',
+    '/opt/lampp/bin/mysql',
+];
+$dbCli = null;
+foreach ($cliCandidates as $candidate) {
+    if (str_contains($candidate, '\\') || str_starts_with($candidate, '/')) {
+        if (is_file($candidate)) {
+            $dbCli = escapeshellarg($candidate);
+            break;
+        }
+        continue;
+    }
+    $probe = PHP_OS_FAMILY === 'Windows' ? "where {$candidate} 2>NUL" : "command -v {$candidate} 2>/dev/null";
+    $found = trim((string) shell_exec($probe));
+    if ($found !== '') {
+        $dbCli = escapeshellarg($candidate);
+        break;
+    }
+}
+if ($dbCli === null) {
+    unlink($tmpSqlFile);
+    fwrite(STDERR, "Could not find 'mariadb' or 'mysql' CLI. Add C:\\xampp\\mysql\\bin to PATH and retry.\n");
+    exit(1);
+}
+
 $cmd = sprintf(
-    'mariadb -h %s -P %d -u %s %s < %s 2>&1',
+    '%s -h %s -P %d -u %s %s < %s 2>&1',
+    $dbCli,
     escapeshellarg((string) $baseConfig['host']),
     (int) $baseConfig['port'],
     escapeshellarg((string) $baseConfig['username']),
