@@ -83,6 +83,22 @@ require __DIR__ . '/views/layouts/header.php';
 
 <section class="cr-card">
     <div class="cr-card-header">
+        <h2 class="cr-card-title">Marketplace module (Member 2)</h2>
+    </div>
+    <div class="cr-card-body">
+        <p style="margin: 0 0 14px; font-size: 0.9rem; color: var(--cr-text-muted);">
+            List campus items for rent, sale, or both, manage your listings with active-transaction lock protection, browse available items, and filter by keyword, category, and listing type.
+        </p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="<?= e(url('marketplace.php')) ?>" class="cr-btn cr-btn-primary cr-btn-sm">Browse Marketplace</a>
+            <a href="<?= e(url('marketplace.php?action=my_listings')) ?>" class="cr-btn cr-btn-secondary cr-btn-sm">My Listings</a>
+            <a href="<?= e(url('marketplace.php?action=create')) ?>" class="cr-btn cr-btn-teal cr-btn-sm">Add Item</a>
+        </div>
+    </div>
+</section>
+
+<section class="cr-card">
+    <div class="cr-card-header">
         <h2 class="cr-card-title">Member 4 modules</h2>
     </div>
     <div class="cr-card-body">
