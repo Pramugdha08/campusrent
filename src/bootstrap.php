@@ -15,7 +15,7 @@ date_default_timezone_set($appConfig['timezone'] ?? 'Asia/Kolkata');
 
 // Load typed exceptions (multiple classes live in one file)
 require_once CAMPUSRENT_ROOT . '/src/Exceptions/CampusRentExceptions.php';
-
+require_once __DIR__ . '/Repositories/Contracts.php';
 spl_autoload_register(static function (string $class): void {
     $prefix = 'CampusRent\\';
     if (!str_starts_with($class, $prefix)) {
