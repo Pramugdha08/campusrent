@@ -1,10 +1,14 @@
+<?php if (!empty($hideSidebar)): ?>
+</main>
+<?php else: ?>
     </main>
 </div>
+<?php endif; ?>
 
 <footer class="cr-footer">
     <div class="cr-footer-inner">
         <span>CampusRent · Student Campus Rental &amp; Marketplace</span>
-        <span>Member 4 Foundation: Coins (M7) · Handover (M8) · Database (M9)</span>
+        <span>Auth &amp; Profile (M1/M2) · Coins (M7) · Handover (M8) · Database (M9)</span>
     </div>
 </footer>
 

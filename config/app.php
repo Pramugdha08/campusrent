@@ -28,6 +28,7 @@ return [
     // Session keys (aligned with Member 1 AuthService / M10 Session)
     'session_student_id_key' => 'student_id',
     'session_csrf_token_key' => 'csrf_token',
+    'session_timeout_seconds' => (int) (getenv('CAMPUSRENT_SESSION_TIMEOUT') ?: 1800),
 
     // Base URL path for XAMPP (e.g. '/campusrent/public' or '' when using php -S -t public)
     'base_url' => rtrim((string) (getenv('CAMPUSRENT_BASE_URL') ?: ''), '/'),

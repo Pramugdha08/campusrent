@@ -19,9 +19,14 @@ $errorMessage = $errorMessage ?? 'Something went wrong while processing your req
             <?= e($errorMessage) ?>
         </div>
         <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-            <a href="<?= e(url('index.php')) ?>" class="cr-btn cr-btn-primary">Back to Overview</a>
-            <a href="<?= e(url('coins.php')) ?>" class="cr-btn cr-btn-secondary">Coin History</a>
-            <a href="<?= e(url('handover.php')) ?>" class="cr-btn cr-btn-secondary">Handovers</a>
+            <?php if ((int) $statusCode === 401): ?>
+                <a href="<?= e(url('login.php')) ?>" class="cr-btn cr-btn-primary">Sign In</a>
+                <a href="<?= e(url('register.php')) ?>" class="cr-btn cr-btn-secondary">Create Account</a>
+            <?php else: ?>
+                <a href="<?= e(url('index.php')) ?>" class="cr-btn cr-btn-primary">Back to Overview</a>
+                <a href="<?= e(url('coins.php')) ?>" class="cr-btn cr-btn-secondary">Coin History</a>
+                <a href="<?= e(url('handover.php')) ?>" class="cr-btn cr-btn-secondary">Handovers</a>
+            <?php endif; ?>
         </div>
     </div>
 </section>

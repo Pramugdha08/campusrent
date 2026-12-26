@@ -4,12 +4,16 @@
  *
  * Expected variables:
  *   - $pageTitle (string)
- *   - $activeNav (string: 'home' | 'coins' | 'handover' | '')
+ *   - $activeNav (string: 'home' | 'dashboard' | 'profile' | 'coins' | 'handover' | 'login' | 'register' | '')
  *   - $currentStudent (?CampusRent\Models\Student)
+ *   - $csrfToken (string)
+ *   - $hideSidebar (bool, optional — used on focused auth pages)
  */
 $pageTitle = $pageTitle ?? 'CampusRent';
 $activeNav = $activeNav ?? '';
 $currentStudent = $currentStudent ?? null;
+$csrfToken = $csrfToken ?? \CampusRent\Support\CsrfGuard::token();
+$hideSidebar = !empty($hideSidebar);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -26,7 +30,7 @@ $currentStudent = $currentStudent ?? null;
 <body>
 <header class="cr-navbar">
     <div class="cr-navbar-inner">
-        <a href="<?= e(url('index.php')) ?>" class="cr-brand">
+        <a href="<?= e(url($currentStudent !== null ? 'dashboard.php' : 'index.php')) ?>" class="cr-brand">
             <span class="cr-brand-mark" aria-hidden="true">CR</span>
             <span>CampusRent</span>
         </a>
@@ -36,33 +40,90 @@ $currentStudent = $currentStudent ?? null;
                 <a href="<?= e(url('coins.php')) ?>" class="cr-nav-balance" title="View coin history">
                     <span><?= number_format($currentStudent->getCoinBalance()) ?> coins</span>
                 </a>
-                <div class="cr-nav-user">
+                <a href="<?= e(url('profile.php')) ?>" class="cr-nav-user" title="View profile">
                     <span><?= e($currentStudent->getName()) ?></span>
                     <span class="cr-nav-usn"><?= e($currentStudent->getUsn()) ?></span>
-                </div>
+                </a>
+                <form method="post" action="<?= e(url('logout.php')) ?>" class="cr-nav-logout-form">
+                    <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
+                    <button type="submit" class="cr-nav-logout-btn">Logout</button>
+                </form>
+            <?php else: ?>
+                <a href="<?= e(url('login.php')) ?>" class="cr-nav-auth-link <?= $activeNav === 'login' ? 'is-active' : '' ?>">Log in</a>
+                <a href="<?= e(url('register.php')) ?>" class="cr-btn cr-btn-teal cr-btn-sm">Register</a>
             <?php endif; ?>
 
-            <button
-                type="button"
-                id="cr-mobile-nav-toggle"
-                class="cr-mobile-toggle"
-                aria-expanded="false"
-                aria-controls="cr-sidebar"
-            >
-                Menu
-            </button>
+            <?php if (!$hideSidebar): ?>
+                <button
+                    type="button"
+                    id="cr-mobile-nav-toggle"
+                    class="cr-mobile-toggle"
+                    aria-expanded="false"
+                    aria-controls="cr-sidebar"
+                >
+                    Menu
+                </button>
+            <?php endif; ?>
         </div>
     </div>
 </header>
 
+<?php if ($hideSidebar): ?>
+<main class="cr-auth-shell">
+    <?php if (!empty($flashSuccess)): ?>
+        <div class="cr-alert cr-alert-success" role="status"><?= e($flashSuccess) ?></div>
+    <?php endif; ?>
+    <?php if (!empty($flashError)): ?>
+        <div class="cr-alert cr-alert-error" role="alert"><?= e($flashError) ?></div>
+    <?php endif; ?>
+<?php else: ?>
 <div class="cr-shell">
     <aside id="cr-sidebar" class="cr-sidebar" aria-label="Primary navigation">
         <nav class="cr-sidebar-card">
-            <div class="cr-sidebar-label">Workspace</div>
+            <div class="cr-sidebar-label">Navigation</div>
             <ul class="cr-nav-list">
+                <?php if ($currentStudent !== null): ?>
+                    <li>
+                        <a href="<?= e(url('dashboard.php')) ?>" class="cr-nav-link <?= $activeNav === 'dashboard' ? 'is-active' : '' ?>">
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                <?php endif; ?>
                 <li>
                     <a href="<?= e(url('index.php')) ?>" class="cr-nav-link <?= $activeNav === 'home' ? 'is-active' : '' ?>">
                         <span>Overview</span>
+                    </a>
+                </li>
+                <li>
+                    <span class="cr-nav-link is-disabled" title="Coming in Member 2 (Browse &amp; Search)">
+                        <span>Browse Marketplace</span>
+                        <span class="cr-nav-tag">M4</span>
+                    </span>
+                </li>
+                <li>
+                    <span class="cr-nav-link is-disabled" title="Coming in Member 2 (Item Listing)">
+                        <span>Add Listing</span>
+                        <span class="cr-nav-tag">M3</span>
+                    </span>
+                </li>
+            </ul>
+
+            <div class="cr-sidebar-divider"></div>
+            <div class="cr-sidebar-label">My Activity</div>
+            <ul class="cr-nav-list">
+                <li>
+                    <a href="<?= e(url('profile.php#my-listings')) ?>" class="cr-nav-link">
+                        <span>My Listings</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= e(url('profile.php#rental-history')) ?>" class="cr-nav-link">
+                        <span>My Rentals</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= e(url('profile.php#purchase-history')) ?>" class="cr-nav-link">
+                        <span>My Purchases</span>
                     </a>
                 </li>
                 <li>
@@ -83,11 +144,34 @@ $currentStudent = $currentStudent ?? null;
             </ul>
 
             <div class="cr-sidebar-divider"></div>
-            <div class="cr-sidebar-label">Team Modules</div>
+            <div class="cr-sidebar-label">Account</div>
             <ul class="cr-nav-list">
-                <li><span class="cr-nav-link is-disabled"><span>Profile &amp; Auth</span><span class="cr-nav-tag">M1/M2</span></span></li>
-                <li><span class="cr-nav-link is-disabled"><span>Browse &amp; List</span><span class="cr-nav-tag">M3/M4</span></span></li>
-                <li><span class="cr-nav-link is-disabled"><span>Rentals &amp; Purchases</span><span class="cr-nav-tag">M5/M6</span></span></li>
+                <?php if ($currentStudent !== null): ?>
+                    <li>
+                        <a href="<?= e(url('profile.php')) ?>" class="cr-nav-link <?= $activeNav === 'profile' ? 'is-active' : '' ?>">
+                            <span>Profile</span>
+                        </a>
+                    </li>
+                    <li>
+                        <form method="post" action="<?= e(url('logout.php')) ?>">
+                            <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
+                            <button type="submit" class="cr-nav-link cr-sidebar-logout">
+                                <span>Logout</span>
+                            </button>
+                        </form>
+                    </li>
+                <?php else: ?>
+                    <li>
+                        <a href="<?= e(url('login.php')) ?>" class="cr-nav-link">
+                            <span>Log in</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= e(url('register.php')) ?>" class="cr-nav-link">
+                            <span>Register</span>
+                        </a>
+                    </li>
+                <?php endif; ?>
             </ul>
         </nav>
     </aside>
@@ -99,3 +183,4 @@ $currentStudent = $currentStudent ?? null;
         <?php if (!empty($flashError)): ?>
             <div class="cr-alert cr-alert-error" role="alert"><?= e($flashError) ?></div>
         <?php endif; ?>
+<?php endif; ?>

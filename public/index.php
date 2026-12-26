@@ -72,7 +72,7 @@ require __DIR__ . '/views/layouts/header.php';
             <?= $currentStudent !== null ? e($currentStudent->getUsn()) : 'Signed out' ?>
         </div>
         <div class="cr-summary-meta">
-            <?= $currentStudent !== null ? e($currentStudent->getName()) : 'Awaiting Member 1 AuthService session' ?>
+            <?= $currentStudent !== null ? e($currentStudent->getName()) : 'Sign in or register to access student features' ?>
         </div>
     </div>
 </section>
@@ -83,42 +83,37 @@ require __DIR__ . '/views/layouts/header.php';
 
 <section class="cr-card">
     <div class="cr-card-header">
-        <h2 class="cr-card-title">Member 4 modules</h2>
+        <h2 class="cr-card-title">Platform modules</h2>
     </div>
     <div class="cr-card-body">
         <div class="cr-detail-grid">
             <div>
-                <h3 style="margin: 0 0 6px; font-size: 1rem; color: var(--cr-navy);">Coin Management (M7)</h3>
+                <h3 style="margin: 0 0 6px; font-size: 1rem; color: var(--cr-navy);">Authentication &amp; Profile (M1 / M2)</h3>
                 <p style="margin: 0 0 14px; font-size: 0.9rem; color: var(--cr-text-muted);">
-                    Sole authority for coin balance updates via <code>CoinService</code>. Enforces row locks, atomic transactions, non-negative balances, idempotency, and an immutable ledger covering <code>Signup</code>, <code>Hold</code>, <code>Release</code>, <code>Refund</code>, <code>BuyDebit</code>, and <code>BuyCredit</code>.
-                </p>
-                <a href="<?= e(url('coins.php')) ?>" class="cr-btn cr-btn-primary cr-btn-sm">Open Coin History</a>
-            </div>
-            <div>
-                <h3 style="margin: 0 0 6px; font-size: 1rem; color: var(--cr-navy);">Campus Handover (M8)</h3>
-                <p style="margin: 0 0 14px; font-size: 0.9rem; color: var(--cr-text-muted);">
-                    Records campus meeting location, date, time, and a unique 6-character verification code. Codes are shown only to the renter or buyer and verified once by the owner or seller.
+                    Student registration with duplicate email/USN validation, secure password hashing, session management with idle timeout, CSRF-protected forms, student dashboard, and complete read-only profile with history.
                 </p>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                    <a href="<?= e(url('handover.php')) ?>" class="cr-btn cr-btn-primary cr-btn-sm">Open Handovers</a>
-                    <a href="<?= e(url('handover.php?action=create')) ?>" class="cr-btn cr-btn-secondary cr-btn-sm">Schedule Handover</a>
+                    <?php if ($currentStudent !== null): ?>
+                        <a href="<?= e(url('dashboard.php')) ?>" class="cr-btn cr-btn-primary cr-btn-sm">Open Dashboard</a>
+                        <a href="<?= e(url('profile.php')) ?>" class="cr-btn cr-btn-secondary cr-btn-sm">View Profile</a>
+                    <?php else: ?>
+                        <a href="<?= e(url('login.php')) ?>" class="cr-btn cr-btn-primary cr-btn-sm">Sign In</a>
+                        <a href="<?= e(url('register.php')) ?>" class="cr-btn cr-btn-teal cr-btn-sm">Create Account</a>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div>
+                <h3 style="margin: 0 0 6px; font-size: 1rem; color: var(--cr-navy);">Coins &amp; Campus Handover (M7 / M8)</h3>
+                <p style="margin: 0 0 14px; font-size: 0.9rem; color: var(--cr-text-muted);">
+                    Immutable coin ledger managed exclusively through <code>CoinService</code>, plus campus meeting scheduling and one-time 6-character handover code verification.
+                </p>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <a href="<?= e(url('coins.php')) ?>" class="cr-btn cr-btn-secondary cr-btn-sm">Coin History</a>
+                    <a href="<?= e(url('handover.php')) ?>" class="cr-btn cr-btn-secondary cr-btn-sm">Handovers</a>
                 </div>
             </div>
         </div>
     </div>
 </section>
-
-<?php if ($currentStudent === null): ?>
-    <section class="cr-card">
-        <div class="cr-card-header">
-            <h2 class="cr-card-title">Integration note</h2>
-        </div>
-        <div class="cr-card-body">
-            <p style="margin: 0; font-size: 0.9rem; color: var(--cr-text-muted);">
-                Student registration and login belong to <strong>Member 1 (M1 Authentication)</strong>. Once Member 1's <code>AuthService::login()</code> sets <code>$_SESSION['student_id']</code>, the Coin History and Campus Handover pages automatically display that student's real balance, ledger entries, and scheduled exchanges. No fake balances or sample transactions are injected into the production database.
-            </p>
-        </div>
-    </section>
-<?php endif; ?>
 
 <?php require __DIR__ . '/views/layouts/footer.php'; ?>
