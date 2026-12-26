@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CampusRent\Controllers;
 
+use CampusRent\Enums\RefType;
 use CampusRent\Exceptions\CsrfException;
 use CampusRent\Exceptions\DataAccessException;
 use CampusRent\Exceptions\DuplicateOperationException;
@@ -13,20 +14,31 @@ use CampusRent\Exceptions\NotOwnerException;
 use CampusRent\Exceptions\UnauthorizedException;
 use CampusRent\Exceptions\ValidationException;
 use CampusRent\Services\HandoverService;
+use CampusRent\Services\RentalService;
+use CampusRent\Services\PurchaseService;
 use CampusRent\Support\Session;
 
 /**
  * HandoverController — M8 Campus Handover Presentation Boundary.
- * Handles listing, scheduling, viewing details (role-gated code visibility),
- * and verifying the 6-character campus handover code.
+ *
+ * HandoverService handles handover records, codes and authorization.
+ * RentalService and PurchaseService handle their respective transaction
+ * lifecycle operations, including scheduling and verification.
  */
 class HandoverController extends BaseController
 {
     private HandoverService $handoverService;
+    private RentalService $rentalService;
+    private PurchaseService $purchaseService;
 
-    public function __construct(?HandoverService $handoverService = null)
-    {
+    public function __construct(
+        ?HandoverService $handoverService = null,
+        ?RentalService $rentalService = null,
+        ?PurchaseService $purchaseService = null
+    ) {
         $this->handoverService = $handoverService ?? new HandoverService();
+        $this->rentalService = $rentalService ?? new RentalService();
+        $this->purchaseService = $purchaseService ?? new PurchaseService();
     }
 
     public function handle(): void
@@ -58,6 +70,7 @@ class HandoverController extends BaseController
     public function index(): void
     {
         $studentId = $this->requireLogin();
+
         $handovers = $this->handoverService->getHandoversForStudent($studentId);
         $eligible = $this->handoverService->getEligibleTransactions($studentId);
 
@@ -70,13 +83,17 @@ class HandoverController extends BaseController
         ]);
     }
 
-    public function showCreateForm(array $old = [], array $errors = [], ?string $formError = null): void
-    {
+    public function showCreateForm(
+        array $old = [],
+        array $errors = [],
+        ?string $formError = null
+    ): void {
         $studentId = $this->requireLogin();
         $eligible = $this->handoverService->getEligibleTransactions($studentId);
 
         if ($old === [] && isset($_GET['ref_type'], $_GET['ref_id'])) {
-            $old['ref_key'] = trim((string) $_GET['ref_type']) . ':' . (int) $_GET['ref_id'];
+            $old['ref_key'] = trim((string) $_GET['ref_type'])
+                . ':' . (int) $_GET['ref_id'];
         }
 
         $this->render('handover/create', [
@@ -115,17 +132,40 @@ class HandoverController extends BaseController
         ];
 
         try {
-            $handover = $this->handoverService->createHandover(
-                $refType,
-                $refId,
-                $location,
-                $date,
-                $time,
-                $studentId
+            $type = RefType::tryFrom(ucfirst(strtolower($refType)));
+
+            if ($type === null) {
+                throw new InvalidStateException('Invalid handover transaction type.');
+            }
+
+            if ($type === RefType::Rental) {
+                $result = $this->rentalService->scheduleHandover(
+                    $refId,
+                    $studentId,
+                    $location,
+                    $date,
+                    $time
+                );
+            } else {
+                $result = $this->purchaseService->scheduleHandover(
+                    $refId,
+                    $studentId,
+                    $location,
+                    $date,
+                    $time
+                );
+            }
+
+            $handover = $result['handover'];
+
+            Session::flash(
+                'success',
+                'Handover scheduled and unique 6-character code generated.'
             );
 
-            Session::flash('success', 'Handover scheduled and unique 6-character code generated.');
-            $this->redirect(url('handover.php?action=view&id=' . (int) $handover->getId()));
+            $this->redirect(
+                url('handover.php?action=view&id=' . (int) $handover->getId())
+            );
         } catch (ValidationException $e) {
             $this->showCreateForm($old, $e->getErrors(), $e->getMessage());
         } catch (DuplicateOperationException | InvalidStateException $e) {
@@ -143,6 +183,7 @@ class HandoverController extends BaseController
                 (string) $_GET['ref_type'],
                 (int) $_GET['ref_id']
             );
+
             $handoverId = (int) $handover->getId();
         }
 
@@ -150,10 +191,14 @@ class HandoverController extends BaseController
             throw new NotFoundException('Handover record not found.');
         }
 
-        $detail = $this->handoverService->getAuthorizedHandoverDetail($handoverId, $studentId);
+        $detail = $this->handoverService->getAuthorizedHandoverDetail(
+            $handoverId,
+            $studentId
+        );
 
         $this->render('handover/detail', [
-            'pageTitle' => 'Handover Details — ' . $detail['handover']->getReferenceLabel(),
+            'pageTitle' => 'Handover Details — '
+                . $detail['handover']->getReferenceLabel(),
             'activeNav' => 'handover',
             'handover' => $detail['handover'],
             'context' => $detail['context'],
@@ -175,26 +220,51 @@ class HandoverController extends BaseController
             throw new NotFoundException('Handover record not found.');
         }
 
-        $detail = $this->handoverService->getAuthorizedHandoverDetail($handoverId, $studentId);
+        $detail = $this->handoverService->getAuthorizedHandoverDetail(
+            $handoverId,
+            $studentId
+        );
+
         $handover = $detail['handover'];
+        $refType = $handover->getRefType();
+        $refId = $handover->getRefId();
 
         try {
-            $isValid = $this->handoverService->verifyCode(
-                $handover->getRefType(),
-                $handover->getRefId(),
-                $submittedCode,
-                $studentId
-            );
-
-            if ($isValid) {
-                Session::flash('success', 'Handover code verified. The physical campus exchange is confirmed.');
+            if ($refType === RefType::Rental) {
+                $result = $this->rentalService->confirmHandover(
+                    $refId,
+                    $studentId,
+                    $submittedCode
+                );
             } else {
-                Session::flash('verify_error', 'Incorrect handover code. Please double-check the 6-character code with the other student and try again.');
+                $result = $this->purchaseService->confirmHandover(
+                    $refId,
+                    $studentId,
+                    $submittedCode
+                );
             }
-        } catch (InvalidStateException | ValidationException $e) {
+
+            if ($result['verified']) {
+                Session::flash(
+                    'success',
+                    'Handover code verified. The physical campus exchange is confirmed.'
+                );
+            } else {
+                Session::flash(
+                    'verify_error',
+                    'Incorrect handover code. Please double-check the 6-character code with the other student and try again.'
+                );
+            }
+        } catch (
+            InvalidStateException
+            | ValidationException
+            | DuplicateOperationException $e
+        ) {
             Session::flash('verify_error', $e->getMessage());
         }
 
-        $this->redirect(url('handover.php?action=view&id=' . $handoverId));
+        $this->redirect(
+            url('handover.php?action=view&id=' . $handoverId)
+        );
     }
 }

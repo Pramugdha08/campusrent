@@ -40,6 +40,6 @@ return [
 'marketplace_max_price' => 100000,
 
 // Integration routes for Member 3 (M5 Rental / M6 Purchase)
-'rental_request_route' => 'rental.php?action=request&item_id=',
+'rental_request_route' => 'rentals.php?action=create&item_id=',
 'purchase_route' => 'purchase.php?action=buy&item_id=',
 ];

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace CampusRent\Services;
 
+use CampusRent\Enums\PurchaseStatus;
+use CampusRent\Enums\RentalStatus;
 use CampusRent\Database\Database;
 use CampusRent\Enums\RefType;
 use CampusRent\Exceptions\DataAccessException;
@@ -70,6 +72,7 @@ class HandoverService
 
     /**
      * Creates and stores campus handover details with a unique 6-character code.
+     * Only Accepted rentals and Confirmed purchases can be scheduled.
      */
     public function createHandover(
         RefType|string $refType,
@@ -114,6 +117,21 @@ class HandoverService
             throw new NotFoundException(sprintf('%s #%d was not found.', $ref->value, $refId));
         }
 
+        // A handover can only be scheduled for an accepted rental
+        // or a confirmed purchase.
+        $expectedStatus = $ref === RefType::Rental
+            ? RentalStatus::Accepted->value
+            : PurchaseStatus::Confirmed->value;
+
+        if ($context['status'] !== $expectedStatus) {
+            throw new InvalidStateException(
+                sprintf(
+                    'A handover can only be scheduled for a %s.',
+                    $ref === RefType::Rental ? 'accepted rental' : 'confirmed purchase'
+                )
+            );
+        }
+
         if (
             $actorId !== null &&
             $actorId !== $context['code_holder_id'] &&
@@ -131,6 +149,7 @@ class HandoverService
         // Retry safely in the rare event of a concurrent unique-code collision.
         for ($attempt = 0; $attempt < $this->maxAttempts; $attempt++) {
             $code = $this->generateCode();
+
             try {
                 return $this->db->transaction(function () use ($ref, $refId, $cleanLocation, $cleanDate, $cleanTime, $code): Handover {
                     return $this->repository->save(new Handover(
@@ -172,7 +191,8 @@ class HandoverService
      *
      * Returns true ONLY when the code matches the exact (refType, refId) handover.
      * Returns false for incorrect codes without modifying verification state.
-     * Throws InvalidStateException if the handover was already verified (one-time use).
+     * Throws InvalidStateException if the transaction is not awaiting handover
+     * or the handover was already verified.
      */
     public function verifyCode(
         RefType|string $refType,
@@ -181,6 +201,7 @@ class HandoverService
         ?int $verifierId = null
     ): bool {
         $ref = $this->normalizeRefType($refType);
+
         if ($refId <= 0) {
             throw new ValidationException('Reference ID must be a positive integer.');
         }
@@ -194,18 +215,25 @@ class HandoverService
             throw new InvalidStateException('This handover code has already been verified.');
         }
 
-        if ($verifierId !== null) {
-            $context = $this->repository->getReferenceContext($ref, $refId);
-            if ($context === null) {
-                throw new NotFoundException(sprintf('%s #%d was not found.', $ref->value, $refId));
-            }
-            if ($context['verifier_id'] !== $verifierId) {
-                throw new NotOwnerException(
-                    $ref === RefType::Rental
-                        ? 'Only the item owner can verify the rental handover code.'
-                        : 'Only the seller can verify the purchase handover code.'
-                );
-            }
+        // Always check the transaction status, even when verifierId is omitted.
+        $context = $this->repository->getReferenceContext($ref, $refId);
+
+        if ($context === null) {
+            throw new NotFoundException(sprintf('%s #%d was not found.', $ref->value, $refId));
+        }
+
+        if ($context['status'] !== 'AwaitingHandover') {
+            throw new InvalidStateException(
+                'This transaction is not awaiting handover verification.'
+            );
+        }
+
+        if ($verifierId !== null && $context['verifier_id'] !== $verifierId) {
+            throw new NotOwnerException(
+                $ref === RefType::Rental
+                    ? 'Only the item owner can verify the rental handover code.'
+                    : 'Only the seller can verify the purchase handover code.'
+            );
         }
 
         if (!$handover->matches($code)) {
@@ -225,6 +253,7 @@ class HandoverService
     public function getHandover(RefType|string $refType, int $refId): Handover
     {
         $ref = $this->normalizeRefType($refType);
+
         if ($refId <= 0) {
             throw new ValidationException('Reference ID must be a positive integer.');
         }
@@ -245,11 +274,13 @@ class HandoverService
     public function getAuthorizedHandoverDetail(int $handoverId, int $studentId): array
     {
         $handover = $this->repository->findById($handoverId);
+
         if ($handover === null) {
             throw new NotFoundException('Handover record not found.');
         }
 
         $context = $this->repository->getReferenceContext($handover->getRefType(), $handover->getRefId());
+
         if ($context === null) {
             throw new NotFoundException('Related transaction was not found.');
         }
@@ -265,7 +296,9 @@ class HandoverService
             'handover' => $handover,
             'context' => $context,
             'can_view_code' => $isCodeHolder,
-            'can_verify' => $isVerifier && !$handover->isVerified(),
+            'can_verify' => $isVerifier
+                && !$handover->isVerified()
+                && $context['status'] === 'AwaitingHandover',
         ];
     }
 
@@ -296,25 +329,31 @@ class HandoverService
         }
 
         $parsed = RefType::tryFrom(trim($refType));
+
         if ($parsed === null) {
             throw new ValidationException('Invalid reference type. Expected Rental or Purchase.');
         }
+
         return $parsed;
     }
 
     private function isValidDate(string $date): bool
     {
         $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
         return $dt !== false && $dt->format('Y-m-d') === $date;
     }
 
     private function normalizeTime(string $time): ?string
     {
         $trimmed = trim($time);
+
         if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/', $trimmed, $m) !== 1) {
             return null;
         }
+
         $seconds = $m[3] ?? '00';
+
         return sprintf('%s:%s:%s', $m[1], $m[2], $seconds);
     }
 }
