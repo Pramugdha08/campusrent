@@ -32,4 +32,14 @@ return [
         (string) (getenv('CAMPUSRENT_BASE_URL') ?: '/campusrent/public'),
         '/'
     ),
+    // Marketplace (Member 2: M3 Item Listing / M4 Browse & Search)
+'marketplace_page_size' => 12,
+'marketplace_image_max_bytes' => 2 * 1024 * 1024,
+'marketplace_upload_dir' => 'uploads/items',
+'marketplace_conditions' => ['New', 'Like New', 'Good', 'Fair'],
+'marketplace_max_price' => 100000,
+
+// Integration routes for Member 3 (M5 Rental / M6 Purchase)
+'rental_request_route' => 'rental.php?action=request&item_id=',
+'purchase_route' => 'purchase.php?action=buy&item_id=',
 ];

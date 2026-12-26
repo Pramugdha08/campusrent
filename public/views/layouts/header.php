@@ -1,10 +1,11 @@
+```php
 <?php
 /**
  * Shared CampusRent Layout Header (Navbar + Sidebar Navigation)
  *
  * Expected variables:
  *   - $pageTitle (string)
- *   - $activeNav (string: 'home' | 'dashboard' | 'profile' | 'coins' | 'handover' | 'login' | 'register' | '')
+ *   - $activeNav (string: 'home' | 'dashboard' | 'profile' | 'marketplace' | 'my_listings' | 'add_item' | 'coins' | 'handover' | 'login' | 'register' | '')
  *   - $currentStudent (?CampusRent\Models\Student)
  *   - $csrfToken (string)
  *   - $hideSidebar (bool, optional — used on focused auth pages)
@@ -95,16 +96,16 @@ $hideSidebar = !empty($hideSidebar);
                     </a>
                 </li>
                 <li>
-                    <span class="cr-nav-link is-disabled" title="Coming in Member 2 (Browse &amp; Search)">
+                    <a href="<?= e(url('marketplace.php')) ?>" class="cr-nav-link <?= $activeNav === 'marketplace' ? 'is-active' : '' ?>">
                         <span>Browse Marketplace</span>
                         <span class="cr-nav-tag">M4</span>
-                    </span>
+                    </a>
                 </li>
                 <li>
-                    <span class="cr-nav-link is-disabled" title="Coming in Member 2 (Item Listing)">
+                    <a href="<?= e(url('marketplace.php?action=create')) ?>" class="cr-nav-link <?= $activeNav === 'add_item' ? 'is-active' : '' ?>">
                         <span>Add Listing</span>
                         <span class="cr-nav-tag">M3</span>
-                    </span>
+                    </a>
                 </li>
             </ul>
 
@@ -112,7 +113,7 @@ $hideSidebar = !empty($hideSidebar);
             <div class="cr-sidebar-label">My Activity</div>
             <ul class="cr-nav-list">
                 <li>
-                    <a href="<?= e(url('profile.php#my-listings')) ?>" class="cr-nav-link">
+                    <a href="<?= e(url('marketplace.php?action=my_listings')) ?>" class="cr-nav-link <?= $activeNav === 'my_listings' ? 'is-active' : '' ?>">
                         <span>My Listings</span>
                     </a>
                 </li>
@@ -184,3 +185,4 @@ $hideSidebar = !empty($hideSidebar);
             <div class="cr-alert cr-alert-error" role="alert"><?= e($flashError) ?></div>
         <?php endif; ?>
 <?php endif; ?>
+```

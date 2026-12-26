@@ -43,7 +43,7 @@ require __DIR__ . '/views/layouts/header.php';
 <div class="cr-page-header">
     <div>
         <h1 class="cr-page-title">CampusRent Foundation</h1>
-        <p class="cr-page-subtitle">Member 4 workspace — Coin Management (M7), Handover Management (M8), and Shared Database Foundation (M9).</p>
+        <p class="cr-page-subtitle">CampusRent workspace — Authentication &amp; Profile (M1/M2), Marketplace (M3/M4), Coin Management (M7), Handover Management (M8), and Shared Database Foundation (M9).</p>
     </div>
 </div>
 
@@ -81,6 +81,7 @@ require __DIR__ . '/views/layouts/header.php';
     <div class="cr-alert cr-alert-error" role="alert"><?= e($dbError) ?></div>
 <?php endif; ?>
 
+<!-- Member 1: Authentication and Profile -->
 <section class="cr-card">
     <div class="cr-card-header">
         <h2 class="cr-card-title">Platform modules</h2>
@@ -112,6 +113,23 @@ require __DIR__ . '/views/layouts/header.php';
                     <a href="<?= e(url('handover.php')) ?>" class="cr-btn cr-btn-secondary cr-btn-sm">Handovers</a>
                 </div>
             </div>
+        </div>
+    </div>
+</section>
+
+<!-- Member 2: Marketplace -->
+<section class="cr-card">
+    <div class="cr-card-header">
+        <h2 class="cr-card-title">Marketplace module (Member 2)</h2>
+    </div>
+    <div class="cr-card-body">
+        <p style="margin: 0 0 14px; font-size: 0.9rem; color: var(--cr-text-muted);">
+            List campus items for rent, sale, or both. Manage your listings, browse available items, and filter by keyword, category, and listing type.
+        </p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="<?= e(url('marketplace.php')) ?>" class="cr-btn cr-btn-primary cr-btn-sm">Browse Marketplace</a>
+            <a href="<?= e(url('marketplace.php?action=my_listings')) ?>" class="cr-btn cr-btn-secondary cr-btn-sm">My Listings</a>
+            <a href="<?= e(url('marketplace.php?action=create')) ?>" class="cr-btn cr-btn-secondary cr-btn-sm">Add Item</a>
         </div>
     </div>
 </section>
