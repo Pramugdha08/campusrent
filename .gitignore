@@ -11,3 +11,8 @@ Thumbs.db
 # Logs & temporary files
 *.log
 /tmp/
+
+# User-uploaded marketplace images (keep folder protection files)
+public/uploads/items/*
+!public/uploads/items/.gitkeep
+!public/uploads/items/.htaccess
