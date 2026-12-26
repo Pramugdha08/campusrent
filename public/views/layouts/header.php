@@ -4,7 +4,7 @@
  *
  * Expected variables:
  *   - $pageTitle (string)
- *   - $activeNav (string: 'home' | 'coins' | 'handover' | '')
+ *   - $activeNav (string: 'home' | 'marketplace' | 'my_listings' | 'add_item' | 'coins' | 'handover' | '')
  *   - $currentStudent (?CampusRent\Models\Student)
  */
 $pageTitle = $pageTitle ?? 'CampusRent';
@@ -66,6 +66,21 @@ $currentStudent = $currentStudent ?? null;
                     </a>
                 </li>
                 <li>
+                    <a href="<?= e(url('marketplace.php')) ?>" class="cr-nav-link <?= $activeNav === 'marketplace' ? 'is-active' : '' ?>">
+                        <span>Marketplace</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= e(url('marketplace.php?action=my_listings')) ?>" class="cr-nav-link <?= $activeNav === 'my_listings' ? 'is-active' : '' ?>">
+                        <span>My Listings</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= e(url('marketplace.php?action=create')) ?>" class="cr-nav-link <?= $activeNav === 'add_item' ? 'is-active' : '' ?>">
+                        <span>Add Item</span>
+                    </a>
+                </li>
+                <li>
                     <a href="<?= e(url('coins.php')) ?>" class="cr-nav-link <?= $activeNav === 'coins' ? 'is-active' : '' ?>">
                         <span>Coin History</span>
                     </a>
@@ -86,7 +101,6 @@ $currentStudent = $currentStudent ?? null;
             <div class="cr-sidebar-label">Team Modules</div>
             <ul class="cr-nav-list">
                 <li><span class="cr-nav-link is-disabled"><span>Profile &amp; Auth</span><span class="cr-nav-tag">M1/M2</span></span></li>
-                <li><span class="cr-nav-link is-disabled"><span>Browse &amp; List</span><span class="cr-nav-tag">M3/M4</span></span></li>
                 <li><span class="cr-nav-link is-disabled"><span>Rentals &amp; Purchases</span><span class="cr-nav-tag">M5/M6</span></span></li>
             </ul>
         </nav>
