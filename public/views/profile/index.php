@@ -48,10 +48,19 @@ $memberSince = $student->getCreatedAt()
     <a href="<?= e(url('dashboard.php')) ?>" class="cr-btn cr-btn-secondary">Back to Dashboard</a>
 </div>
 
+<?php if (!$student->isVerified()): ?>
+    <div class="cr-alert cr-alert-error" role="alert" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+        <span>Please update your account email to an eligible <span class="cr-mono">@cambridge.edu.in</span> address to access CampusRent features.</span>
+        <a href="<?= e(url('update_email.php')) ?>" class="cr-btn cr-btn-primary cr-btn-sm">Update Email</a>
+    </div>
+<?php endif; ?>
+
 <section class="cr-card" aria-label="Student account details">
     <div class="cr-card-header">
         <h2 class="cr-card-title">Student details</h2>
-        <span class="cr-badge cr-badge-neutral"><?= e($student->getRole()) ?></span>
+        <span class="cr-badge <?= $student->isVerified() ? 'cr-badge-credit' : 'cr-badge-pending' ?>">
+            <?= $student->isVerified() ? 'Active Student' : 'Email Update Required' ?>
+        </span>
     </div>
     <div class="cr-card-body">
         <div class="cr-detail-grid">
@@ -74,7 +83,7 @@ $memberSince = $student->getCreatedAt()
                 <div class="cr-summary-value">
                     <?= number_format($coinBalance) ?><span class="cr-summary-unit">coins</span>
                 </div>
-                <div class="cr-summary-meta">Read directly from CoinService · Read-only</div>
+                <div class="cr-summary-meta">Available for rentals and purchases</div>
             </div>
         </div>
     </div>
@@ -98,7 +107,7 @@ $memberSince = $student->getCreatedAt()
         <div class="cr-empty">
             <h3 class="cr-empty-title">No items listed yet</h3>
             <p class="cr-empty-text">
-                Once you list textbooks, electronics, or lab equipment through the Item Management module (M3), they will appear here.
+                Once you list textbooks, electronics, or lab equipment, they will appear here.
             </p>
         </div>
     <?php else: ?>

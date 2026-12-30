@@ -8,9 +8,11 @@ use CampusRent\Database\Database;
 use CampusRent\Exceptions\DataAccessException;
 use CampusRent\Exceptions\DuplicateAccountException;
 use CampusRent\Exceptions\InvalidCredentialsException;
+use CampusRent\Exceptions\InvalidStateException;
 use CampusRent\Exceptions\UnauthorizedException;
 use CampusRent\Exceptions\ValidationException;
 use CampusRent\Models\Student;
+use CampusRent\Repositories\CoinTransactionRepository;
 use CampusRent\Repositories\UserRepository;
 use CampusRent\Repositories\UserRepositoryInterface;
 use CampusRent\Support\CsrfGuard;
@@ -19,35 +21,36 @@ use CampusRent\Support\Validator;
 use PDOException;
 
 /**
- * AuthService — Member 1 (M1 Authentication).
+ * AuthService — Member 1 (M1 Authentication & CIT Eligibility).
  *
- * Responsibilities:
- *   - register()        Validate, check duplicate email/USN, hash password, save student,
- *                       and grant initial coins via CoinService inside one DB transaction.
- *   - login()           Validate credentials with password_verify(), regenerate session ID,
- *                       initialize session expiry tracking, and rotate CSRF token.
- *   - logout()          Clear session data and destroy the session cookie.
- *   - currentStudent()  Return the authenticated Student or null (enforcing idle timeout).
- *   - requireLogin()    Return the authenticated Student or throw UnauthorizedException.
- *
- * Contains NO SQL and generates NO HTML.
+ * Enforces:
+ *   - Strict Cambridge Institute of Technology email format:
+ *       firstname.yearofadmissionbranch@cambridge.edu.in
+ *   - Allowed branches (CSE, ISE, ECE, AIML, AIDS, ME, CV) & configurable 4-year BE batch cutoff
+ *   - Mandatory unique USN, password hashing, session fixation defense, CSRF rotation
+ *   - Initial welcome coins granted ONCE per student account
+ *   - Legacy non-Cambridge accounts remain blocked from protected modules until updated
+ *     to an eligible Cambridge email (without granting duplicate initial coins)
  */
 class AuthService
 {
     private Database $db;
     private UserRepositoryInterface $users;
     private CoinService $coinService;
+    private CoinTransactionRepository $coinLedger;
     private string $sessionStudentIdKey;
     private bool $lastCheckExpired = false;
 
     public function __construct(
         ?Database $db = null,
         ?UserRepositoryInterface $users = null,
-        ?CoinService $coinService = null
+        ?CoinService $coinService = null,
+        ?CoinTransactionRepository $coinLedger = null
     ) {
         $this->db = $db ?? Database::getInstance();
         $this->users = $users ?? new UserRepository($this->db);
         $this->coinService = $coinService ?? new CoinService($this->db);
+        $this->coinLedger = $coinLedger ?? new CoinTransactionRepository($this->db);
         $this->sessionStudentIdKey = (string) campusrent_config('session_student_id_key', 'student_id');
     }
 
@@ -62,7 +65,8 @@ class AuthService
     }
 
     /**
-     * Registers a new student account and atomically grants initial coins via CoinService.
+     * Registers an eligible Cambridge Institute of Technology student account directly,
+     * credits initial welcome coins once inside the same transaction, and signs them in.
      */
     public function register(
         string $name,
@@ -72,7 +76,6 @@ class AuthService
         string $confirmPassword
     ): Student {
         $cleanName = Validator::cleanString($name);
-        $cleanEmail = Validator::normalizeEmail($email);
         $cleanUsn = Validator::normalizeUsn($usn);
 
         $errors = [];
@@ -85,10 +88,9 @@ class AuthService
             $errors['name'] = 'Full name must be 100 characters or fewer.';
         }
 
-        if ($cleanEmail === '') {
-            $errors['email'] = 'Email address is required.';
-        } elseif (!Validator::isValidEmail($cleanEmail)) {
-            $errors['email'] = 'Please enter a valid email address.';
+        $emailCheck = Validator::validateCambridgeStudentEmail($email);
+        if (!$emailCheck['ok']) {
+            $errors['email'] = (string) $emailCheck['error'];
         }
 
         if ($cleanUsn === '') {
@@ -115,8 +117,10 @@ class AuthService
             throw new ValidationException('Please correct the highlighted registration fields.', $errors);
         }
 
+        $cleanEmail = (string) $emailCheck['email'];
+
         if ($this->users->findByEmail($cleanEmail) !== null) {
-            throw new DuplicateAccountException('An account with this email address already exists.');
+            throw new DuplicateAccountException('An account with this Cambridge email address already exists.');
         }
 
         if ($this->users->findByUsn($cleanUsn) !== null) {
@@ -130,19 +134,31 @@ class AuthService
             email: $cleanEmail,
             usn: $cleanUsn,
             passwordHash: $passwordHash,
-            coinBalance: 0
+            coinBalance: 0,
+            createdAt: null,
+            branch: (string) $emailCheck['branch'],
+            admissionYear: (int) $emailCheck['admission_year'],
+            expectedGraduationYear: (int) $emailCheck['expected_graduation_year'],
+            isVerified: true,
+            verifiedAt: null
         );
 
         try {
-            return $this->db->transaction(function () use ($newStudent): Student {
+            $student = $this->db->transaction(function () use ($newStudent): Student {
                 $saved = $this->users->save($newStudent);
                 $studentId = $saved->getId();
                 if ($studentId === null || $studentId <= 0) {
                     throw new DataAccessException('Failed to create student account.');
                 }
 
+                if ($this->users instanceof UserRepository) {
+                    $this->users->markEmailVerified($studentId);
+                }
+
                 // Sole authority for crediting initial coins (uses nested SAVEPOINT safely)
-                $this->coinService->grantInitialCoins($studentId);
+                if (!$this->coinLedger->hasSignupGrant($studentId)) {
+                    $this->coinService->grantInitialCoins($studentId);
+                }
 
                 return $this->users->findById($studentId) ?? $saved;
             });
@@ -164,10 +180,59 @@ class AuthService
 
             throw new DataAccessException('Unable to register your account right now. Please try again.', 0, $e);
         }
+
+        $this->establishSession((int) $student->getId());
+        return $student;
+    }
+
+    /**
+     * Allows an existing legacy non-Cambridge account to update its email to an
+     * eligible @cambridge.edu.in address and gain access without duplicate initial coins.
+     */
+    public function updateInstitutionalEmail(int $studentId, string $newEmail): Student
+    {
+        $student = $this->users->findById($studentId);
+        if ($student === null) {
+            throw new UnauthorizedException('Student account not found.');
+        }
+
+        $emailCheck = Validator::validateCambridgeStudentEmail($newEmail);
+        if (!$emailCheck['ok']) {
+            throw new ValidationException((string) $emailCheck['error'], ['email' => (string) $emailCheck['error']]);
+        }
+
+        $cleanEmail = (string) $emailCheck['email'];
+        $existing = $this->users->findByEmail($cleanEmail);
+        if ($existing !== null && $existing->getId() !== $studentId) {
+            throw new DuplicateAccountException('That Cambridge email address is already linked to another account.');
+        }
+
+        if (!$this->users instanceof UserRepository) {
+            throw new DataAccessException('UserRepository is required to update institutional email.');
+        }
+
+        return $this->db->transaction(function () use ($studentId, $student, $cleanEmail, $emailCheck): Student {
+            $this->users->updateInstitutionalEmail(
+                $studentId,
+                $cleanEmail,
+                (string) $emailCheck['branch'],
+                (int) $emailCheck['admission_year'],
+                (int) $emailCheck['expected_graduation_year']
+            );
+            $this->users->markEmailVerified($studentId);
+
+            // Grant initial welcome coins ONLY ONCE — never duplicate for existing accounts
+            if (!$this->coinLedger->hasSignupGrant($studentId)) {
+                $this->coinService->grantInitialCoins($studentId);
+            }
+
+            return $this->users->findById($studentId) ?? $student;
+        });
     }
 
     /**
      * Authenticates a student by email and password and creates a fresh session.
+     * Existing legacy accounts may sign in to update their email to @cambridge.edu.in.
      */
     public function login(string $email, string $password): Student
     {
@@ -198,31 +263,16 @@ class AuthService
             throw new DataAccessException('Unable to initialize student session.');
         }
 
-        // Defend against session fixation by regenerating the session ID on login
-        Session::start();
-        Session::consumeExpiredFlag();
-        Session::regenerate();
-        Session::set($this->sessionStudentIdKey, $studentId);
-        Session::touch();
-        CsrfGuard::rotate();
-
-        $this->lastCheckExpired = false;
-
+        $this->establishSession($studentId);
         return $student;
     }
 
-    /**
-     * Logs out the current student and clears all session state.
-     */
     public function logout(): void
     {
         Session::destroy();
         $this->lastCheckExpired = false;
     }
 
-    /**
-     * Returns the currently authenticated Student or null if signed out / expired.
-     */
     public function currentStudent(): ?Student
     {
         $this->lastCheckExpired = false;
@@ -247,10 +297,6 @@ class AuthService
         return $student;
     }
 
-    /**
-     * Ensures the request has a valid authenticated session.
-     * Throws UnauthorizedException when signed out or after session expiry.
-     */
     public function requireLogin(): Student
     {
         $student = $this->currentStudent();
@@ -262,5 +308,39 @@ class AuthService
         }
 
         return $student;
+    }
+
+    /**
+     * Enforces authentication, eligible Cambridge email, and graduation batch cutoff.
+     */
+    public function requireVerifiedStudent(): Student
+    {
+        $student = $this->requireLogin();
+
+        if (!$student->isVerified()) {
+            throw new InvalidStateException('Please update your account to an eligible Cambridge college email to continue.');
+        }
+
+        $emailCheck = Validator::validateCambridgeStudentEmail($student->getEmail());
+        if (!$emailCheck['ok']) {
+            throw new InvalidStateException((string) $emailCheck['error']);
+        }
+
+        if (!Validator::isGraduationYearEligible($student->getExpectedGraduationYear())) {
+            throw new InvalidStateException('Your admission batch is no longer eligible to use CampusRent.');
+        }
+
+        return $student;
+    }
+
+    private function establishSession(int $studentId): void
+    {
+        Session::start();
+        Session::consumeExpiredFlag();
+        Session::regenerate();
+        Session::set($this->sessionStudentIdKey, $studentId);
+        Session::touch();
+        CsrfGuard::rotate();
+        $this->lastCheckExpired = false;
     }
 }

@@ -48,6 +48,8 @@ class PurchaseController extends BaseController
             };
         } catch (UnauthorizedException $e) {
             $this->renderError(401, 'Sign in required', $e->getMessage());
+        } catch (InvalidStateException $e) {
+            $this->renderError(403, 'Account not eligible', $e->getMessage());
         } catch (NotOwnerException $e) {
             $this->renderError(403, 'Access denied', $e->getMessage());
         } catch (NotFoundException $e) {
@@ -61,7 +63,7 @@ class PurchaseController extends BaseController
 
     public function index(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
 
         $myPurchases = $this->purchaseService->getPurchasesForBuyer($studentId);
         $mySales = $this->purchaseService->getSalesForSeller($studentId);
@@ -77,7 +79,7 @@ class PurchaseController extends BaseController
 
     public function show(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $purchaseId = (int) ($_GET['id'] ?? 0);
 
         if ($purchaseId <= 0) {
@@ -102,7 +104,7 @@ class PurchaseController extends BaseController
 
     public function buy(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $itemId = (int) ($_POST['item_id'] ?? 0);
@@ -127,7 +129,7 @@ class PurchaseController extends BaseController
 
     public function scheduleHandover(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $purchaseId = (int) ($_POST['purchase_id'] ?? 0);
@@ -154,7 +156,7 @@ class PurchaseController extends BaseController
 
     public function cancel(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $purchaseId = (int) ($_POST['purchase_id'] ?? 0);
@@ -179,7 +181,7 @@ class PurchaseController extends BaseController
 
     public function confirmHandover(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $purchaseId = (int) ($_POST['purchase_id'] ?? 0);

@@ -56,6 +56,8 @@ class HandoverController extends BaseController
             };
         } catch (UnauthorizedException $e) {
             $this->renderError(401, 'Sign in required', $e->getMessage());
+        } catch (InvalidStateException $e) {
+            $this->renderError(403, 'Account not eligible', $e->getMessage());
         } catch (NotOwnerException $e) {
             $this->renderError(403, 'Access denied', $e->getMessage());
         } catch (NotFoundException $e) {
@@ -69,7 +71,7 @@ class HandoverController extends BaseController
 
     public function index(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
 
         $handovers = $this->handoverService->getHandoversForStudent($studentId);
         $eligible = $this->handoverService->getEligibleTransactions($studentId);
@@ -88,7 +90,7 @@ class HandoverController extends BaseController
         array $errors = [],
         ?string $formError = null
     ): void {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $eligible = $this->handoverService->getEligibleTransactions($studentId);
 
         if ($old === [] && isset($_GET['ref_type'], $_GET['ref_id'])) {
@@ -108,7 +110,7 @@ class HandoverController extends BaseController
 
     public function store(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $refKey = trim((string) ($_POST['ref_key'] ?? ''));
@@ -175,7 +177,7 @@ class HandoverController extends BaseController
 
     public function show(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $handoverId = (int) ($_GET['id'] ?? 0);
 
         if ($handoverId <= 0 && isset($_GET['ref_type'], $_GET['ref_id'])) {
@@ -210,7 +212,7 @@ class HandoverController extends BaseController
 
     public function verify(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $handoverId = (int) ($_POST['handover_id'] ?? 0);

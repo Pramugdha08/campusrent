@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CampusRent\Controllers;
 
 use CampusRent\Exceptions\DataAccessException;
+use CampusRent\Exceptions\InvalidStateException;
 use CampusRent\Exceptions\NotFoundException;
 use CampusRent\Exceptions\UnauthorizedException;
 use CampusRent\Exceptions\ValidationException;
@@ -26,7 +27,7 @@ class CoinController extends BaseController
     public function history(): void
     {
         try {
-            $studentId = $this->requireLogin();
+            $studentId = $this->requireVerifiedLogin();
             $page = max(1, (int) ($_GET['page'] ?? 1));
 
             $overview = $this->coinService->getHistoryOverview($studentId, $page);
@@ -39,6 +40,8 @@ class CoinController extends BaseController
             ]);
         } catch (UnauthorizedException $e) {
             $this->renderError(401, 'Sign in required', $e->getMessage());
+        } catch (InvalidStateException $e) {
+            $this->renderError(403, 'Account not eligible', $e->getMessage());
         } catch (ValidationException $e) {
             $this->renderError(400, 'Invalid request', $e->getMessage());
         } catch (NotFoundException $e) {

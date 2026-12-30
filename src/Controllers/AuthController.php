@@ -8,6 +8,8 @@ use CampusRent\Exceptions\CsrfException;
 use CampusRent\Exceptions\DataAccessException;
 use CampusRent\Exceptions\DuplicateAccountException;
 use CampusRent\Exceptions\InvalidCredentialsException;
+use CampusRent\Exceptions\InvalidStateException;
+use CampusRent\Exceptions\UnauthorizedException;
 use CampusRent\Exceptions\ValidationException;
 use CampusRent\Services\AuthService;
 use CampusRent\Support\Session;
@@ -16,8 +18,8 @@ use CampusRent\Support\Validator;
 /**
  * AuthController — Member 1 (M1 Authentication Presentation Boundary).
  *
- * Handles student registration, login, and logout.
- * No SQL, no password hashing logic, no HTML generation.
+ * Handles student registration, login, logout, and institutional email updates
+ * for legacy accounts. No SQL, no password hashing logic, no HTML generation.
  */
 class AuthController extends BaseController
 {
@@ -83,6 +85,26 @@ class AuthController extends BaseController
         }
     }
 
+    public function handleUpdateEmail(): void
+    {
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+        try {
+            if ($method === 'POST') {
+                $this->updateEmail();
+                return;
+            }
+            $this->showUpdateEmail();
+        } catch (UnauthorizedException $e) {
+            Session::flash('error', $e->getMessage());
+            $this->redirect(url('login.php?next=update_email.php'));
+        } catch (CsrfException $e) {
+            $this->renderError(419, 'Security check failed', $e->getMessage());
+        } catch (DataAccessException $e) {
+            $this->showUpdateEmail([], $e->getMessage());
+        }
+    }
+
     /**
      * @param array<string, string> $old
      * @param array<string, string> $errors
@@ -128,12 +150,12 @@ class AuthController extends BaseController
             Session::flash(
                 'success',
                 sprintf(
-                    'Account created for %s. %d welcome coins have been credited to your balance. Please sign in.',
+                    'Welcome to CampusRent, %s! Your account is active and %d welcome coins have been credited.',
                     $student->getName(),
                     $welcomeCoins
                 )
             );
-            $this->redirect(url('login.php'));
+            $this->redirect(url('dashboard.php'));
         } catch (ValidationException $e) {
             $this->showRegister($old, $e->getErrors(), $e->getMessage());
         } catch (DuplicateAccountException $e) {
@@ -144,6 +166,52 @@ class AuthController extends BaseController
                 $fieldErrors['email'] = $e->getMessage();
             }
             $this->showRegister($old, $fieldErrors, $e->getMessage());
+        }
+    }
+
+    /**
+     * @param array<string, string> $errors
+     */
+    public function showUpdateEmail(array $errors = [], ?string $formError = null, ?string $emailInput = null): void
+    {
+        $student = $this->authService->requireLogin();
+        $emailCheck = Validator::validateCambridgeStudentEmail($student->getEmail());
+
+        if ($student->isVerified() && $emailCheck['ok']) {
+            $this->redirect(url('dashboard.php'));
+        }
+
+        $this->render('auth/update_email', [
+            'pageTitle' => 'Update College Email',
+            'activeNav' => 'update_email',
+            'hideSidebar' => true,
+            'student' => $student,
+            'emailIssue' => $emailCheck['error'],
+            'emailInput' => $emailInput ?? '',
+            'errors' => $errors,
+            'formError' => $formError,
+        ]);
+    }
+
+    public function updateEmail(): void
+    {
+        $this->verifyCsrf();
+        $student = $this->authService->requireLogin();
+        $newEmail = (string) ($_POST['email'] ?? '');
+
+        try {
+            $updated = $this->authService->updateInstitutionalEmail((int) $student->getId(), $newEmail);
+            Session::flash(
+                'success',
+                sprintf('Your account email has been updated to %s.', $updated->getEmail())
+            );
+            $this->redirect(url('dashboard.php'));
+        } catch (ValidationException $e) {
+            $this->showUpdateEmail($e->getErrors(), $e->getMessage(), trim($newEmail));
+        } catch (DuplicateAccountException $e) {
+            $this->showUpdateEmail(['email' => $e->getMessage()], $e->getMessage(), trim($newEmail));
+        } catch (InvalidStateException $e) {
+            $this->showUpdateEmail([], $e->getMessage(), trim($newEmail));
         }
     }
 
@@ -199,6 +267,13 @@ class AuthController extends BaseController
 
         try {
             $student = $this->authService->login($email, $password);
+            $emailCheck = Validator::validateCambridgeStudentEmail($student->getEmail());
+
+            if (!$student->isVerified() || !$emailCheck['ok']) {
+                Session::flash('error', 'Please update your account email to an eligible Cambridge college email to continue.');
+                $this->redirect(url('update_email.php'));
+            }
+
             Session::flash('success', sprintf('Welcome back, %s.', $student->getName()));
             $this->redirect(url($next));
         } catch (ValidationException $e) {

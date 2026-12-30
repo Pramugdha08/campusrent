@@ -9,6 +9,33 @@ declare(strict_types=1);
  */
 define('CAMPUSRENT_ROOT', dirname(__DIR__));
 
+// Load local .env overrides without clobbering existing environment variables
+$envFile = CAMPUSRENT_ROOT . '/.env';
+if (is_file($envFile) && is_readable($envFile)) {
+    foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '' || str_starts_with($trimmed, '#') || !str_contains($trimmed, '=')) {
+            continue;
+        }
+        [$key, $value] = explode('=', $trimmed, 2);
+        $key = trim($key);
+        $value = trim($value);
+        if ($key === '') {
+            continue;
+        }
+        if (
+            strlen($value) >= 2 &&
+            (($value[0] === '"' && $value[-1] === '"') || ($value[0] === "'" && $value[-1] === "'"))
+        ) {
+            $value = substr($value, 1, -1);
+        }
+        if (getenv($key) === false) {
+            putenv("{$key}={$value}");
+            $_ENV[$key] = $value;
+        }
+    }
+}
+
 // Load app configuration
 $appConfig = require CAMPUSRENT_ROOT . '/config/app.php';
 date_default_timezone_set($appConfig['timezone'] ?? 'Asia/Kolkata');

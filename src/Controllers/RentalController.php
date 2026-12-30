@@ -54,6 +54,8 @@ class RentalController extends BaseController
             };
         } catch (UnauthorizedException $e) {
             $this->renderError(401, 'Sign in required', $e->getMessage());
+        } catch (InvalidStateException $e) {
+            $this->renderError(403, 'Account not eligible', $e->getMessage());
         } catch (NotOwnerException $e) {
             $this->renderError(403, 'Access denied', $e->getMessage());
         } catch (NotFoundException $e) {
@@ -67,7 +69,7 @@ class RentalController extends BaseController
 
     public function index(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
 
         $myRentals = $this->rentalService->getRentalsForRenter($studentId);
         $incomingRequests = $this->rentalService->getRequestsForOwner($studentId);
@@ -87,7 +89,7 @@ class RentalController extends BaseController
      */
     public function showCreateForm(array $old = [], array $errors = [], ?string $formError = null): void
     {
-        $this->requireLogin();
+        $this->requireVerifiedLogin();
 
         if ($old === [] && isset($_GET['item_id'])) {
             $old['item_id'] = (int) $_GET['item_id'];
@@ -104,7 +106,7 @@ class RentalController extends BaseController
 
     public function store(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $itemId = (int) ($_POST['item_id'] ?? 0);
@@ -138,7 +140,7 @@ class RentalController extends BaseController
 
     public function show(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $requestId = (int) ($_GET['id'] ?? 0);
 
         if ($requestId <= 0) {
@@ -165,7 +167,7 @@ class RentalController extends BaseController
 
     public function accept(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $requestId = (int) ($_POST['request_id'] ?? 0);
@@ -209,7 +211,7 @@ class RentalController extends BaseController
 
     public function reject(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $requestId = (int) ($_POST['request_id'] ?? 0);
@@ -229,7 +231,7 @@ class RentalController extends BaseController
 
     public function scheduleHandover(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $requestId = (int) ($_POST['request_id'] ?? 0);
@@ -256,7 +258,7 @@ class RentalController extends BaseController
 
     public function cancel(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $requestId = (int) ($_POST['request_id'] ?? 0);
@@ -276,7 +278,7 @@ class RentalController extends BaseController
 
     public function confirmHandover(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $requestId = (int) ($_POST['request_id'] ?? 0);
@@ -303,7 +305,7 @@ class RentalController extends BaseController
 
     public function markReturned(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $requestId = (int) ($_POST['request_id'] ?? 0);
@@ -323,7 +325,7 @@ class RentalController extends BaseController
 
     public function confirmReturn(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $requestId = (int) ($_POST['request_id'] ?? 0);

@@ -115,7 +115,11 @@ $memberSince = !empty($details['owner_joined_at']) ? date('M Y', strtotime((stri
                             <a href="<?= e($rentalUrl) ?>" class="cr-btn cr-btn-teal">Request Rent</a>
                         <?php endif; ?>
                         <?php if ($actions['can_buy']): ?>
-                            <a href="<?= e($purchaseUrl) ?>" class="cr-btn cr-btn-primary">Buy</a>
+                            <form method="post" action="<?= e(url((string) campusrent_config('purchase_route', 'purchases.php?action=buy'))) ?>" style="display: inline;">
+                                <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
+                                <input type="hidden" name="item_id" value="<?= (int) $item->getId() ?>">
+                                <button type="submit" class="cr-btn cr-btn-primary">Buy</button>
+                            </form>
                         <?php endif; ?>
                     </div>
                     <?php if ($viewerId === null): ?>

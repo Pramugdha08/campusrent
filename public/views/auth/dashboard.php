@@ -27,13 +27,20 @@ $recentTxns = $recentCoinHistory['items'] ?? [];
     </div>
 </div>
 
+<?php if (!$student->isVerified()): ?>
+    <div class="cr-alert cr-alert-error" role="alert" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+        <span>Please update your account email to an eligible <span class="cr-mono">@cambridge.edu.in</span> address to access marketplace, rentals, purchases, coins, and handovers.</span>
+        <a href="<?= e(url('update_email.php')) ?>" class="cr-btn cr-btn-primary cr-btn-sm">Update Email</a>
+    </div>
+<?php endif; ?>
+
 <section class="cr-summary-row cr-summary-row--4" aria-label="Account summary">
     <div class="cr-summary-card cr-summary-card--primary">
         <div class="cr-summary-label">Coin balance</div>
         <div class="cr-summary-value">
             <?= number_format($coinBalance) ?><span class="cr-summary-unit">coins</span>
         </div>
-        <div class="cr-summary-meta">Managed via CoinService</div>
+        <div class="cr-summary-meta">Available for rentals and purchases</div>
     </div>
 
     <div class="cr-summary-card">
@@ -64,17 +71,15 @@ $recentTxns = $recentCoinHistory['items'] ?? [];
             <div class="cr-quick-item is-disabled" aria-disabled="true">
                 <div class="cr-quick-title-row">
                     <span class="cr-quick-title">Browse Marketplace</span>
-                    <span class="cr-nav-tag">M4</span>
                 </div>
-                <p class="cr-quick-desc">Search available items to rent or buy (Member 2 module).</p>
+                <p class="cr-quick-desc">Search available items to rent or buy.</p>
             </div>
 
             <div class="cr-quick-item is-disabled" aria-disabled="true">
                 <div class="cr-quick-title-row">
                     <span class="cr-quick-title">Add Listing</span>
-                    <span class="cr-nav-tag">M3</span>
                 </div>
-                <p class="cr-quick-desc">List textbooks, calculators, or lab gear (Member 2 module).</p>
+                <p class="cr-quick-desc">List textbooks, calculators, or lab gear.</p>
             </div>
 
             <a href="<?= e(url('profile.php#my-listings')) ?>" class="cr-quick-item">

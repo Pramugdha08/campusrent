@@ -29,7 +29,7 @@ class UserRepository implements UserRepositoryInterface
     public function findById(int $id): ?Student
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, name, email, usn, password_hash, coin_balance, created_at
+            'SELECT id, name, email, usn, branch, admission_year, expected_graduation_year, password_hash, coin_balance, is_verified, verified_at, created_at
              FROM students
              WHERE id = :id
              LIMIT 1'
@@ -43,7 +43,7 @@ class UserRepository implements UserRepositoryInterface
     public function findByEmail(string $email): ?Student
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, name, email, usn, password_hash, coin_balance, created_at
+            'SELECT id, name, email, usn, branch, admission_year, expected_graduation_year, password_hash, coin_balance, is_verified, verified_at, created_at
              FROM students
              WHERE email = :email
              LIMIT 1'
@@ -57,7 +57,7 @@ class UserRepository implements UserRepositoryInterface
     public function findByUsn(string $usn): ?Student
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, name, email, usn, password_hash, coin_balance, created_at
+            'SELECT id, name, email, usn, branch, admission_year, expected_graduation_year, password_hash, coin_balance, is_verified, verified_at, created_at
              FROM students
              WHERE usn = :usn
              LIMIT 1'
@@ -76,14 +76,18 @@ class UserRepository implements UserRepositoryInterface
     {
         if ($student->getId() === null) {
             $stmt = $this->pdo->prepare(
-                'INSERT INTO students (name, email, usn, password_hash)
-                 VALUES (:name, :email, :usn, :password_hash)'
+                'INSERT INTO students (name, email, usn, branch, admission_year, expected_graduation_year, password_hash, is_verified)
+                 VALUES (:name, :email, :usn, :branch, :admission_year, :expected_graduation_year, :password_hash, :is_verified)'
             );
             $stmt->execute([
                 ':name' => $student->getName(),
                 ':email' => strtolower(trim($student->getEmail())),
                 ':usn' => strtoupper(trim($student->getUsn())),
+                ':branch' => $student->getBranch(),
+                ':admission_year' => $student->getAdmissionYear(),
+                ':expected_graduation_year' => $student->getExpectedGraduationYear(),
                 ':password_hash' => $student->getPasswordHash(),
+                ':is_verified' => (int) $student->isVerified(),
             ]);
 
             $id = (int) $this->pdo->lastInsertId();
@@ -93,17 +97,65 @@ class UserRepository implements UserRepositoryInterface
         // Existing student update: intentionally never modifies coin_balance or password_hash here
         $stmt = $this->pdo->prepare(
             'UPDATE students
-             SET name = :name, email = :email, usn = :usn
+             SET name = :name,
+                 email = :email,
+                 usn = :usn,
+                 branch = :branch,
+                 admission_year = :admission_year,
+                 expected_graduation_year = :expected_graduation_year
              WHERE id = :id'
         );
         $stmt->execute([
             ':name' => $student->getName(),
             ':email' => strtolower(trim($student->getEmail())),
             ':usn' => strtoupper(trim($student->getUsn())),
+            ':branch' => $student->getBranch(),
+            ':admission_year' => $student->getAdmissionYear(),
+            ':expected_graduation_year' => $student->getExpectedGraduationYear(),
             ':id' => $student->getId(),
         ]);
 
         return $this->findById($student->getId()) ?? $student;
+    }
+
+    /**
+     * Updates an unverified account's email to an eligible Cambridge email and resets verification.
+     */
+    public function updateInstitutionalEmail(
+        int $studentId,
+        string $email,
+        string $branch,
+        int $admissionYear,
+        int $expectedGraduationYear
+    ): void {
+        $stmt = $this->pdo->prepare(
+            'UPDATE students
+             SET email = :email,
+                 branch = :branch,
+                 admission_year = :admission_year,
+                 expected_graduation_year = :expected_graduation_year,
+                 is_verified = 0,
+                 verified_at = NULL
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':email' => strtolower(trim($email)),
+            ':branch' => strtoupper(trim($branch)),
+            ':admission_year' => $admissionYear,
+            ':expected_graduation_year' => $expectedGraduationYear,
+            ':id' => $studentId,
+        ]);
+    }
+
+    public function markEmailVerified(int $studentId): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE students
+             SET is_verified = 1,
+                 verified_at = NOW()
+             WHERE id = :id'
+        );
+        $stmt->execute([':id' => $studentId]);
     }
 
     /**

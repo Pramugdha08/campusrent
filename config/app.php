@@ -27,9 +27,11 @@ return [
     'session_csrf_token_key' => 'csrf_token',
     'session_timeout_seconds' => (int) (getenv('CAMPUSRENT_SESSION_TIMEOUT') ?: 1800),
 
-    // XAMPP base URL
+    // Base URL: empty under PHP built-in server (-t public), '/campusrent/public' under XAMPP Apache
     'base_url' => rtrim(
-        (string) (getenv('CAMPUSRENT_BASE_URL') ?: '/campusrent/public'),
+        getenv('CAMPUSRENT_BASE_URL') !== false
+            ? (string) getenv('CAMPUSRENT_BASE_URL')
+            : (PHP_SAPI === 'cli-server' ? '' : '/campusrent/public'),
         '/'
     ),
     // Marketplace (Member 2: M3 Item Listing / M4 Browse & Search)
@@ -41,5 +43,11 @@ return [
 
 // Integration routes for Member 3 (M5 Rental / M6 Purchase)
 'rental_request_route' => 'rentals.php?action=create&item_id=',
-'purchase_route' => 'purchase.php?action=buy&item_id=',
+'purchase_route' => 'purchases.php?action=buy',
+
+// Cambridge Institute of Technology eligibility rules (configurable via .env)
+'cit_email_domain' => 'cambridge.edu.in',
+'cit_allowed_branches' => ['CSE', 'ISE', 'ECE', 'AIML', 'AIDS', 'ME', 'CV'],
+'course_duration_years' => (int) (getenv('CAMPUSRENT_COURSE_DURATION_YEARS') ?: 4),
+'min_eligible_graduation_year' => (int) (getenv('CAMPUSRENT_MIN_GRAD_YEAR') ?: 2027),
 ];

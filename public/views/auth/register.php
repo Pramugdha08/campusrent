@@ -23,10 +23,6 @@ $initialCoins = (int) ($initialCoins ?? 250);
             </p>
         </div>
 
-        <div class="cr-alert cr-alert-info" style="font-size: 0.85rem;">
-            New student accounts receive <strong><?= number_format($initialCoins) ?> welcome coins</strong> automatically upon registration.
-        </div>
-
         <?php if ($formError !== null): ?>
             <div class="cr-alert cr-alert-error" role="alert"><?= e($formError) ?></div>
         <?php endif; ?>
@@ -43,7 +39,7 @@ $initialCoins = (int) ($initialCoins ?? 250);
                         name="name"
                         class="cr-input <?= isset($errors['name']) ? 'is-invalid' : '' ?>"
                         value="<?= e($old['name'] ?? '') ?>"
-                        placeholder="e.g. Meenakshi Devi D"
+                        placeholder="e.g. Aarav Sharma"
                         maxlength="100"
                         autocomplete="name"
                         required
@@ -54,14 +50,14 @@ $initialCoins = (int) ($initialCoins ?? 250);
                 </div>
 
                 <div class="cr-form-group">
-                    <label for="register-email" class="cr-label">Email address</label>
+                    <label for="register-email" class="cr-label">Cambridge college email</label>
                     <input
                         type="email"
                         id="register-email"
                         name="email"
                         class="cr-input <?= isset($errors['email']) ? 'is-invalid' : '' ?>"
                         value="<?= e($old['email'] ?? '') ?>"
-                        placeholder="student@college.edu"
+                        placeholder="munmun.24cse@cambridge.edu.in"
                         maxlength="150"
                         autocomplete="email"
                         required
@@ -133,7 +129,7 @@ $initialCoins = (int) ($initialCoins ?? 250);
                     <?php endif; ?>
                 </div>
 
-                <button type="submit" class="cr-btn cr-btn-primary cr-btn-block">Create account</button>
+                <button type="submit" class="cr-btn cr-btn-primary cr-btn-block">Create Account</button>
             </div>
         </form>
     </div>

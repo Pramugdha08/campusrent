@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace CampusRent\Controllers;
 
 use CampusRent\Exceptions\CsrfException;
+use CampusRent\Exceptions\InvalidStateException;
 use CampusRent\Exceptions\UnauthorizedException;
 use CampusRent\Repositories\UserBalanceRepository;
 use CampusRent\Support\CsrfGuard;
 use CampusRent\Support\Session;
+use CampusRent\Support\Validator;
 
 /**
  * Shared BaseController aligned with Design Doc Section 3.10 (M10).
@@ -29,6 +31,43 @@ abstract class BaseController
         if ($studentId === null) {
             throw new UnauthorizedException('Please sign in with your student account to access this page.');
         }
+        return $studentId;
+    }
+
+    /**
+     * Backend gate for all protected modules: requires authenticated session,
+     * verified Cambridge college email, and eligible graduation batch.
+     */
+    protected function requireVerifiedLogin(): int
+    {
+        $studentId = $this->requireLogin();
+        $student = (new UserBalanceRepository())->findById($studentId);
+
+        if ($student === null) {
+            Session::destroy();
+            throw new UnauthorizedException('Your session is no longer valid. Please sign in again.');
+        }
+
+        if (!$student->isVerified()) {
+            Session::flash(
+                'error',
+                'Please update your account email to an eligible Cambridge college email to continue.'
+            );
+            $this->redirect(url('update_email.php'));
+        }
+
+        $emailCheck = Validator::validateCambridgeStudentEmail($student->getEmail());
+        if (!$emailCheck['ok']) {
+            Session::flash('error', (string) $emailCheck['error']);
+            $this->redirect(url('update_email.php'));
+        }
+
+        if (!Validator::isGraduationYearEligible($student->getExpectedGraduationYear())) {
+            throw new InvalidStateException(
+                'Your admission batch is no longer eligible based on our 4-year BE course policy.'
+            );
+        }
+
         return $studentId;
     }
 

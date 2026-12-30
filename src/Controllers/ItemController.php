@@ -7,6 +7,7 @@ namespace CampusRent\Controllers;
 use CampusRent\Exceptions\CsrfException;
 use CampusRent\Exceptions\DataAccessException;
 use CampusRent\Exceptions\ImageUploadException;
+use CampusRent\Exceptions\InvalidStateException;
 use CampusRent\Exceptions\ItemLockedException;
 use CampusRent\Exceptions\NotFoundException;
 use CampusRent\Exceptions\NotOwnerException;
@@ -56,6 +57,8 @@ class ItemController extends BaseController
             };
         } catch (UnauthorizedException $e) {
             $this->renderError(401, 'Sign in required', $e->getMessage());
+        } catch (InvalidStateException $e) {
+            $this->renderError(403, 'Account not eligible', $e->getMessage());
         } catch (NotOwnerException $e) {
             $this->renderError(403, 'Access denied', $e->getMessage());
         } catch (NotFoundException $e) {
@@ -71,6 +74,7 @@ class ItemController extends BaseController
 
     public function browse(): void
     {
+        $viewerId = $this->requireVerifiedLogin();
         $page = max(1, (int) ($_GET['page'] ?? 1));
         $filters = [
             'q' => (string) ($_GET['q'] ?? ''),
@@ -87,18 +91,18 @@ class ItemController extends BaseController
             'activeNav' => 'marketplace',
             'catalog' => $catalog,
             'categories' => $categories,
-            'viewerId' => $this->currentStudentId(),
+            'viewerId' => $viewerId,
         ]);
     }
 
     public function show(): void
     {
+        $viewerId = $this->requireVerifiedLogin();
         $itemId = (int) ($_GET['id'] ?? 0);
         if ($itemId <= 0) {
             throw new NotFoundException('Item not found.');
         }
 
-        $viewerId = $this->currentStudentId();
         $result = $this->catalogService->getItemDetails($itemId, $viewerId);
 
         $rentalRoute = (string) campusrent_config('rental_request_route', 'rental.php?action=request&item_id=');
@@ -121,7 +125,7 @@ class ItemController extends BaseController
 
     public function myListings(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $listings = $this->itemService->getMyListings($studentId);
 
         $availableCount = 0;
@@ -150,7 +154,7 @@ class ItemController extends BaseController
      */
     public function createForm(array $old = [], array $errors = [], ?string $formError = null): void
     {
-        $this->requireLogin();
+        $this->requireVerifiedLogin();
 
         $this->render('marketplace/form', [
             'pageTitle' => 'Add Item',
@@ -168,7 +172,7 @@ class ItemController extends BaseController
 
     public function store(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $input = $this->collectFormInput();
@@ -191,7 +195,7 @@ class ItemController extends BaseController
      */
     public function editForm(array $old = [], array $errors = [], ?string $formError = null, ?int $overrideItemId = null): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $itemId = $overrideItemId ?? (int) ($_GET['id'] ?? 0);
 
         $item = $this->itemService->getItemById($itemId);
@@ -232,7 +236,7 @@ class ItemController extends BaseController
 
     public function update(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $itemId = (int) ($_POST['item_id'] ?? $_GET['id'] ?? 0);
@@ -260,7 +264,7 @@ class ItemController extends BaseController
 
     public function destroy(): void
     {
-        $studentId = $this->requireLogin();
+        $studentId = $this->requireVerifiedLogin();
         $this->verifyCsrf();
 
         $itemId = (int) ($_POST['item_id'] ?? 0);

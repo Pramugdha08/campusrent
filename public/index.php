@@ -42,19 +42,19 @@ require __DIR__ . '/views/layouts/header.php';
 
 <div class="cr-page-header">
     <div>
-        <h1 class="cr-page-title">CampusRent Foundation</h1>
-        <p class="cr-page-subtitle">CampusRent workspace — Authentication &amp; Profile (M1/M2), Marketplace (M3/M4), Coin Management (M7), Handover Management (M8), and Shared Database Foundation (M9).</p>
+        <h1 class="cr-page-title">CampusRent</h1>
+        <p class="cr-page-subtitle">Student campus rental and marketplace platform with internal coins and verified in-person handovers.</p>
     </div>
 </div>
 
-<section class="cr-summary-row" aria-label="Module readiness">
-    <div class="cr-summary-card <?= $dbReady ? 'cr-summary-card--primary' : '' ?>">
-        <div class="cr-summary-label">Database status (M9)</div>
+<section class="cr-summary-row" aria-label="Platform status">
+    <div class="cr-summary-card cr-summary-card--primary">
+        <div class="cr-summary-label">Student Marketplace</div>
         <div class="cr-summary-value" style="font-size: 1.35rem;">
-            <?= $dbReady ? 'Connected' : 'Offline' ?>
+            Rent &amp; Buy
         </div>
         <div class="cr-summary-meta">
-            <?= $dbReady ? "{$tableCount} tables · {$categoryCount} reference categories" : 'Check config/database.php' ?>
+            Discover, rent, and purchase items easily on campus
         </div>
     </div>
 
@@ -63,7 +63,7 @@ require __DIR__ . '/views/layouts/header.php';
         <div class="cr-summary-value" style="font-size: 1.35rem;">
             <?= (int) campusrent_config('initial_coin_balance', 250) ?><span class="cr-summary-unit">coins</span>
         </div>
-        <div class="cr-summary-meta">Configurable in config/app.php (TBD-01)</div>
+        <div class="cr-summary-meta">Awarded automatically upon registration</div>
     </div>
 
     <div class="cr-summary-card">
@@ -81,15 +81,14 @@ require __DIR__ . '/views/layouts/header.php';
     <div class="cr-alert cr-alert-error" role="alert"><?= e($dbError) ?></div>
 <?php endif; ?>
 
-<!-- Member 1: Authentication and Profile -->
 <section class="cr-card">
     <div class="cr-card-header">
-        <h2 class="cr-card-title">Platform modules</h2>
+        <h2 class="cr-card-title">Platform features</h2>
     </div>
     <div class="cr-card-body">
         <div class="cr-detail-grid">
             <div>
-                <h3 style="margin: 0 0 6px; font-size: 1rem; color: var(--cr-navy);">Authentication &amp; Profile (M1 / M2)</h3>
+                <h3 style="margin: 0 0 6px; font-size: 1rem; color: var(--cr-navy);">Student Accounts</h3>
                 <p style="margin: 0 0 14px; font-size: 0.9rem; color: var(--cr-text-muted);">
                     Student registration with duplicate email/USN validation, secure password hashing, session management with idle timeout, CSRF-protected forms, student dashboard, and complete read-only profile with history.
                 </p>
@@ -104,9 +103,9 @@ require __DIR__ . '/views/layouts/header.php';
                 </div>
             </div>
             <div>
-                <h3 style="margin: 0 0 6px; font-size: 1rem; color: var(--cr-navy);">Coins &amp; Campus Handover (M7 / M8)</h3>
+                <h3 style="margin: 0 0 6px; font-size: 1rem; color: var(--cr-navy);">Coins &amp; Campus Handover</h3>
                 <p style="margin: 0 0 14px; font-size: 0.9rem; color: var(--cr-text-muted);">
-                    Immutable coin ledger managed exclusively through <code>CoinService</code>, plus campus meeting scheduling and one-time 6-character handover code verification.
+                    Track your coin balance and immutable transaction ledger, schedule campus meeting details, and verify exchanges with a one-time 6-character handover code.
                 </p>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                     <a href="<?= e(url('coins.php')) ?>" class="cr-btn cr-btn-secondary cr-btn-sm">Coin History</a>
@@ -117,10 +116,9 @@ require __DIR__ . '/views/layouts/header.php';
     </div>
 </section>
 
-<!-- Member 2: Marketplace -->
 <section class="cr-card">
     <div class="cr-card-header">
-        <h2 class="cr-card-title">Marketplace module (Member 2)</h2>
+        <h2 class="cr-card-title">Marketplace</h2>
     </div>
     <div class="cr-card-body">
         <p style="margin: 0 0 14px; font-size: 0.9rem; color: var(--cr-text-muted);">

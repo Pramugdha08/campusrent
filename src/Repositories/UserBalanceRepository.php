@@ -28,7 +28,7 @@ class UserBalanceRepository
     public function findById(int $studentId): ?Student
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, name, email, usn, password_hash, coin_balance, created_at
+            'SELECT id, name, email, usn, branch, admission_year, expected_graduation_year, password_hash, coin_balance, is_verified, verified_at, created_at
              FROM students
              WHERE id = :id
              LIMIT 1'
